@@ -12,6 +12,9 @@ export class Player {
   private readonly arms: THREE.Group[] = [];
   private readonly legs: THREE.Group[] = [];
   private walkTime = 0;
+  private attackTime = 0;
+  private attackCooldown = 0;
+  private readonly attackDuration = 0.45;
 
   constructor() {
     const green = new THREE.MeshToonMaterial({ color: 0x55a630 });
@@ -147,7 +150,16 @@ export class Player {
     return this.group.position;
   }
 
+  startAttack(): boolean {
+    if (this.attackCooldown > 0) return false;
+    this.attackTime = this.attackDuration;
+    this.attackCooldown = 0.65;
+    return true;
+  }
+
   update(dt: number, moving: boolean): void {
+    this.attackTime = Math.max(0, this.attackTime - dt);
+    this.attackCooldown = Math.max(0, this.attackCooldown - dt);
     const walking = moving && this.onGround;
     this.walkTime += dt * (walking ? 10 : 3);
     const stride = walking ? Math.sin(this.walkTime) : 0;
@@ -155,7 +167,12 @@ export class Player {
     this.model.position.y = walking
       ? Math.abs(Math.sin(this.walkTime)) * 0.055
       : Math.sin(this.walkTime) * 0.015;
-    this.tailPivot.rotation.y = Math.sin(this.walkTime * 0.65) * (walking ? 0.38 : 0.2);
+    if (this.attackTime > 0) {
+      const progress = 1 - this.attackTime / this.attackDuration;
+      this.tailPivot.rotation.y = Math.sin(progress * Math.PI * 2) * 1.25;
+    } else {
+      this.tailPivot.rotation.y = Math.sin(this.walkTime * 0.65) * (walking ? 0.38 : 0.2);
+    }
 
     this.arms.forEach((arm, index) => {
       arm.rotation.x = -0.12 + stride * (index === 0 ? 0.45 : -0.45);

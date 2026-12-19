@@ -1,8 +1,15 @@
 import * as THREE from 'three';
 
+export interface EnemySpawn {
+  position: THREE.Vector3;
+  patrolRadius: number;
+}
+
 export class World {
   readonly scene = new THREE.Scene();
   readonly colliders: THREE.Box3[] = [];
+  readonly gobboSpawns: THREE.Vector3[] = [];
+  readonly enemySpawns: EnemySpawn[] = [];
 
   constructor() {
     this.scene.background = new THREE.Color(0x87ceeb);
@@ -21,7 +28,20 @@ export class World {
     this.scene.add(sun);
     this.scene.add(new THREE.HemisphereLight(0xb3e5fc, 0x558b2f, 1.0));
 
+    this.gobboSpawns.push(
+      new THREE.Vector3(-3, 0, 3),
+      new THREE.Vector3(4, 0, 6),
+      new THREE.Vector3(-6, 0, -2)
+    );
+    this.enemySpawns.push(
+      { position: new THREE.Vector3(2, 0, -3), patrolRadius: 1.4 },
+      { position: new THREE.Vector3(-9, 0, 6), patrolRadius: 1.4 },
+      { position: new THREE.Vector3(3.3, 2, -23.3), patrolRadius: 0.65 },
+      { position: new THREE.Vector3(11.4, 3.2, -17.4), patrolRadius: 0.65 }
+    );
+
     this.buildGround();
+    this.buildPlatforms();
     this.buildScenery();
   }
 
@@ -34,7 +54,6 @@ export class World {
     ground.position.y = -1;
     ground.receiveShadow = true;
     this.scene.add(ground);
-    this.colliders.push(new THREE.Box3().setFromObject(ground));
 
     // Dirt rim below grass
     const dirt = new THREE.Mesh(
@@ -54,6 +73,57 @@ export class World {
     this.scene.add(ocean);
   }
 
+  private buildPlatforms(): void {
+    const platforms = [
+      { x: 0, z: -16, top: 0.8, width: 4, depth: 4, height: 1.2, gobboX: 0, gobboZ: 0 },
+      { x: 0, z: -21, top: 1.4, width: 3.5, depth: 3.5, height: 1.6, gobboX: 0, gobboZ: 0 },
+      { x: 4, z: -24, top: 2, width: 3.5, depth: 3.5, height: 1.8, gobboX: 0.7, gobboZ: -0.6 },
+      { x: 9, z: -23, top: 2.6, width: 3.5, depth: 3.5, height: 2, gobboX: -0.6, gobboZ: 0.4 },
+      { x: 12, z: -18, top: 3.2, width: 3.5, depth: 3.5, height: 2.2, gobboX: 0.6, gobboZ: -0.6 },
+      { x: 10, z: -12, top: 3.8, width: 3.5, depth: 3.5, height: 2.4, gobboX: 0, gobboZ: 0 },
+      { x: 6, z: -8, top: 4.4, width: 3.5, depth: 3.5, height: 2.6, gobboX: 0, gobboZ: 0 },
+    ];
+    const dirtMaterial = new THREE.MeshToonMaterial({ color: 0x8d6e63 });
+    const grassMaterial = new THREE.MeshToonMaterial({ color: 0x66bb6a });
+
+    for (const platform of platforms) {
+      const base = new THREE.Mesh(
+        new THREE.BoxGeometry(platform.width, platform.height, platform.depth),
+        dirtMaterial
+      );
+      base.position.set(platform.x, platform.top - platform.height / 2, platform.z);
+      base.castShadow = true;
+      base.receiveShadow = true;
+      this.scene.add(base);
+
+      const grass = new THREE.Mesh(
+        new THREE.BoxGeometry(platform.width + 0.08, 0.16, platform.depth + 0.08),
+        grassMaterial
+      );
+      grass.position.set(platform.x, platform.top - 0.08, platform.z);
+      grass.receiveShadow = true;
+      this.scene.add(grass);
+
+      this.colliders.push(new THREE.Box3(
+        new THREE.Vector3(
+          platform.x - platform.width / 2,
+          platform.top - platform.height,
+          platform.z - platform.depth / 2
+        ),
+        new THREE.Vector3(
+          platform.x + platform.width / 2,
+          platform.top,
+          platform.z + platform.depth / 2
+        )
+      ));
+      this.gobboSpawns.push(new THREE.Vector3(
+        platform.x + platform.gobboX,
+        platform.top,
+        platform.z + platform.gobboZ
+      ));
+    }
+  }
+
   private buildScenery(): void {
     const trunkMat = new THREE.MeshToonMaterial({ color: 0x795548 });
     const leafMat = new THREE.MeshToonMaterial({ color: 0x2e7d32 });
@@ -61,7 +131,7 @@ export class World {
 
     // Palm-ish trees around the island edge
     const treePositions: [number, number][] = [
-      [-12, -8], [10, -12], [14, 6], [-8, 12], [-15, 2], [4, 14], [-3, -14],
+      [-12, -8], [15, -8], [14, 6], [-8, 12], [-15, 2], [4, 14], [-3, -14],
     ];
     for (const [x, z] of treePositions) {
       const tree = new THREE.Group();

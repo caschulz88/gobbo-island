@@ -1,16 +1,22 @@
 export class Input {
   private keys = new Set<string>();
+  private pressed = new Set<string>();
   mouseDeltaX = 0;
   mouseDeltaY = 0;
 
   constructor(private canvas: HTMLCanvasElement) {
     window.addEventListener('keydown', (e) => {
+      if (!this.keys.has(e.code)) this.pressed.add(e.code);
       this.keys.add(e.code);
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
         e.preventDefault();
       }
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+    window.addEventListener('blur', () => {
+      this.keys.clear();
+      this.pressed.clear();
+    });
 
     canvas.addEventListener('click', () => canvas.requestPointerLock());
     document.addEventListener('mousemove', (e) => {
@@ -25,6 +31,12 @@ export class Input {
     return this.keys.has(code);
   }
 
+  consumePressed(code: string): boolean {
+    const wasPressed = this.pressed.has(code);
+    this.pressed.delete(code);
+    return wasPressed;
+  }
+
   get moveVector(): { x: number; z: number } {
     let x = 0;
     let z = 0;
@@ -35,10 +47,6 @@ export class Input {
     const len = Math.hypot(x, z);
     if (len > 1) { x /= len; z /= len; }
     return { x, z };
-  }
-
-  get jumpPressed(): boolean {
-    return this.isDown('Space');
   }
 
   consumeMouseDelta(): { x: number; y: number } {
