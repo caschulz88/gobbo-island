@@ -22,7 +22,7 @@ Dann im Browser die angezeigte URL öffnen (standardmäßig http://localhost:517
 
 ## Entwicklungsphasen
 
-- [x] **Phase 1 – Grundlagen:** Szene, Beleuchtung, Gobbo-Charakter, Bewegung, Springen, Follow-Kamera, Insel-Welt
+- [x] **Phase 1 – Grundlagen:** Szene, Beleuchtung, Croc-inspirierter Krokodil-Charakter, Bewegung, Springen, Follow-Kamera, Insel-Welt
 - [ ] **Phase 2 – Gameplay:** Plattformen, Kollisionen, Kristalle, Gegner, Schwanzpeitsche
 - [ ] **Phase 3 – Croc-Features:** HUD, Sound, Checkpoints, Ziel-Portal
 - [ ] **Phase 4 – Polish:** Hauptmenü, Level-Auswahl, Speicherstand, Partikeleffekte
