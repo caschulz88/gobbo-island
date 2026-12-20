@@ -126,4 +126,11 @@ export class Enemy {
     this.alive = false;
     this.group.visible = false;
   }
+
+  reset(): void {
+    this.alive = true;
+    this.group.visible = true;
+    this.group.position.copy(this.origin);
+    this.group.rotation.set(0, 0, 0);
+  }
 }

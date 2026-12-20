@@ -15,6 +15,7 @@ export class Player {
   private attackTime = 0;
   private attackCooldown = 0;
   private readonly attackDuration = 0.45;
+  private stomping = false;
 
   constructor() {
     const green = new THREE.MeshToonMaterial({ color: 0x55a630 });
@@ -157,6 +158,15 @@ export class Player {
     return true;
   }
 
+  startStomp(): void {
+    this.stomping = true;
+  }
+
+  stopStomp(): void {
+    this.stomping = false;
+    this.model.rotation.x = 0;
+  }
+
   update(dt: number, moving: boolean): void {
     this.attackTime = Math.max(0, this.attackTime - dt);
     this.attackCooldown = Math.max(0, this.attackCooldown - dt);
@@ -167,6 +177,11 @@ export class Player {
     this.model.position.y = walking
       ? Math.abs(Math.sin(this.walkTime)) * 0.055
       : Math.sin(this.walkTime) * 0.015;
+    this.model.rotation.x = THREE.MathUtils.lerp(
+      this.model.rotation.x,
+      this.stomping ? 0.45 : 0,
+      Math.min(dt * 14, 1)
+    );
     if (this.attackTime > 0) {
       const progress = 1 - this.attackTime / this.attackDuration;
       this.tailPivot.rotation.y = Math.sin(progress * Math.PI * 2) * 1.25;
