@@ -28,7 +28,7 @@ export class Crystal {
   private readonly dropOrigin = new THREE.Vector3();
   private readonly dropVelocity = new THREE.Vector3();
 
-  constructor(spawn: CrystalSpawn, index: number) {
+  constructor(spawn: CrystalSpawn, index: number, readonly temporary = false) {
     this.color = spawn.color;
     this.spawn = spawn.position.clone();
     this.baseY = spawn.position.y;
@@ -111,6 +111,11 @@ export class Crystal {
   }
 
   reset(): void {
+    if (this.temporary) {
+      this.state = 'expired';
+      this.group.visible = false;
+      return;
+    }
     this.state = 'available';
     this.dropTime = 0;
     this.baseY = this.spawn.y;

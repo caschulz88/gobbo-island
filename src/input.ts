@@ -37,6 +37,10 @@ export class Input {
     return wasPressed;
   }
 
+  clearPressed(): void {
+    this.pressed.clear();
+  }
+
   get moveVector(): { x: number; z: number } {
     let x = 0;
     let z = 0;

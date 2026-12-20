@@ -1,131 +1,88 @@
 import * as THREE from 'three';
-import type { CrystalColor, CrystalSpawn } from './crystal';
+import type { CrystalSpawn } from './crystal';
+import { WORLDS, type LevelConfig } from './config';
+import { generateLayout, type LayoutEnemySpawn, type LevelLayout } from './layout';
 
-export type LevelKind = 'main' | 'bonus';
-
-export interface EnemySpawn {
-  position: THREE.Vector3;
-  patrolRadius: number;
-}
-
-interface PlatformDefinition {
-  x: number;
-  z: number;
-  top: number;
-  width: number;
-  depth: number;
-  height: number;
-  gobboX: number;
-  gobboZ: number;
-}
+export type EnemySpawn = LayoutEnemySpawn;
 
 export class World {
   readonly scene = new THREE.Scene();
   readonly colliders: THREE.Box3[] = [];
-  readonly gobboSpawns: THREE.Vector3[] = [];
-  readonly crystalSpawns: CrystalSpawn[] = [];
-  readonly enemySpawns: EnemySpawn[] = [];
+  readonly gobboSpawns: THREE.Vector3[];
+  readonly crystalSpawns: CrystalSpawn[];
+  readonly enemySpawns: EnemySpawn[];
   readonly playerSpawn: THREE.Vector3;
   readonly portalSpawn: THREE.Vector3;
+  readonly bonusPortalSpawn: THREE.Vector3 | null;
   readonly groundRadius: number;
-  private readonly platforms: PlatformDefinition[];
+  readonly layout: LevelLayout;
+  readonly theme: typeof WORLDS[number];
 
-  constructor(readonly kind: LevelKind = 'main') {
-    this.scene.background = new THREE.Color(0x87ceeb);
-    this.scene.fog = new THREE.Fog(0x87ceeb, 40, 120);
-    this.groundRadius = kind === 'main' ? 18 : 12;
-    this.playerSpawn = kind === 'main'
-      ? new THREE.Vector3(0, 0.5, 4)
-      : new THREE.Vector3(0, 0.5, 6);
-    this.portalSpawn = kind === 'main'
-      ? new THREE.Vector3(6, 4.4, -6.6)
-      : new THREE.Vector3(3, 3.2, -1.8);
-    this.platforms = kind === 'main'
-      ? [
-          { x: 0, z: -16, top: 0.8, width: 4, depth: 4, height: 1.2, gobboX: 0, gobboZ: 0 },
-          { x: 0, z: -21, top: 1.4, width: 3.5, depth: 3.5, height: 1.6, gobboX: 0, gobboZ: 0 },
-          { x: 4, z: -24, top: 2, width: 3.5, depth: 3.5, height: 1.8, gobboX: 0.7, gobboZ: -0.6 },
-          { x: 9, z: -23, top: 2.6, width: 3.5, depth: 3.5, height: 2, gobboX: -0.6, gobboZ: 0.4 },
-          { x: 12, z: -18, top: 3.2, width: 3.5, depth: 3.5, height: 2.2, gobboX: 0.6, gobboZ: -0.6 },
-          { x: 10, z: -12, top: 3.8, width: 3.5, depth: 3.5, height: 2.4, gobboX: 0, gobboZ: 0 },
-          { x: 6, z: -8, top: 4.4, width: 3.5, depth: 3.5, height: 2.6, gobboX: -0.6, gobboZ: -0.4 },
-        ]
-      : [
-          { x: 0, z: -10, top: 0.8, width: 3, depth: 3, height: 1.2, gobboX: 0, gobboZ: 0 },
-          { x: 4, z: -13, top: 1.4, width: 3, depth: 3, height: 1.5, gobboX: 0.45, gobboZ: -0.4 },
-          { x: 8, z: -10, top: 2, width: 3, depth: 3, height: 1.8, gobboX: -0.45, gobboZ: 0.4 },
-          { x: 7, z: -5, top: 2.6, width: 3, depth: 3, height: 2.1, gobboX: 0.45, gobboZ: 0.35 },
-          { x: 3, z: -3, top: 3.2, width: 3, depth: 3, height: 2.4, gobboX: -0.5, gobboZ: -0.5 },
-        ];
+  constructor(readonly config: LevelConfig) {
+    this.layout = generateLayout(config);
+    this.theme = WORLDS[config.worldIndex];
+    this.gobboSpawns = this.layout.gobboSpawn ? [this.layout.gobboSpawn] : [];
+    this.crystalSpawns = this.layout.crystalSpawns;
+    this.enemySpawns = this.layout.enemySpawns;
+    this.playerSpawn = this.layout.playerSpawn;
+    this.portalSpawn = this.layout.portalSpawn;
+    this.bonusPortalSpawn = this.layout.bonusPortalSpawn;
+    this.groundRadius = this.layout.groundRadius;
+    this.scene.background = new THREE.Color(this.theme.sky);
+    this.scene.fog = new THREE.Fog(this.theme.fog, 45, 135);
 
-    const sun = new THREE.DirectionalLight(0xfff3e0, 2.2);
+    const sun = new THREE.DirectionalLight(this.theme.light, 2.2);
     sun.position.set(30, 50, 20);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.camera.left = -40;
-    sun.shadow.camera.right = 40;
-    sun.shadow.camera.top = 40;
-    sun.shadow.camera.bottom = -40;
-    sun.shadow.camera.far = 150;
+    sun.shadow.camera.left = -45;
+    sun.shadow.camera.right = 45;
+    sun.shadow.camera.top = 45;
+    sun.shadow.camera.bottom = -45;
+    sun.shadow.camera.far = 160;
     this.scene.add(sun);
-    this.scene.add(new THREE.HemisphereLight(0xb3e5fc, 0x558b2f, 1.0));
-
-    if (kind === 'main') {
-      this.gobboSpawns.push(
-        new THREE.Vector3(-3, 0, 3),
-        new THREE.Vector3(4, 0, 6),
-        new THREE.Vector3(-6, 0, -2)
-      );
-      this.enemySpawns.push(
-        { position: new THREE.Vector3(2, 0, -3), patrolRadius: 1.4 },
-        { position: new THREE.Vector3(-9, 0, 6), patrolRadius: 1.4 },
-        { position: new THREE.Vector3(3.3, 2, -23.3), patrolRadius: 0.65 },
-        { position: new THREE.Vector3(11.4, 3.2, -17.4), patrolRadius: 0.65 }
-      );
-    } else {
-      this.enemySpawns.push(
-        { position: new THREE.Vector3(-4, 0, 2), patrolRadius: 1.2 },
-        { position: new THREE.Vector3(4, 0, -2), patrolRadius: 1.2 }
-      );
-    }
+    this.scene.add(new THREE.HemisphereLight(this.theme.sky, this.theme.ground, 1.0));
 
     this.buildGround();
     this.buildPlatforms();
     this.buildScenery();
-    this.buildCrystals();
   }
 
   private buildGround(): void {
     const radius = this.groundRadius;
     const ground = new THREE.Mesh(
       new THREE.CylinderGeometry(radius, radius + 2, 2, 48),
-      new THREE.MeshToonMaterial({ color: 0x66bb6a })
+      new THREE.MeshToonMaterial({ color: this.theme.ground })
     );
     ground.position.y = -1;
     ground.receiveShadow = true;
     this.scene.add(ground);
 
     const dirt = new THREE.Mesh(
-      new THREE.CylinderGeometry(radius + 2, radius - 2, 4, 48),
-      new THREE.MeshToonMaterial({ color: 0x8d6e63 })
+      new THREE.CylinderGeometry(radius + 2, Math.max(2, radius - 2), 4, 48),
+      new THREE.MeshToonMaterial({ color: this.theme.dirt })
     );
     dirt.position.y = -4;
     this.scene.add(dirt);
 
-    const ocean = new THREE.Mesh(
-      new THREE.PlaneGeometry(500, 500),
-      new THREE.MeshToonMaterial({ color: 0x29b6f6 })
-    );
+    const oceanMaterial = this.config.worldIndex === 4
+      ? new THREE.MeshBasicMaterial({ color: this.theme.ocean })
+      : new THREE.MeshToonMaterial({ color: this.theme.ocean });
+    const ocean = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), oceanMaterial);
     ocean.rotation.x = -Math.PI / 2;
     ocean.position.y = -6;
     this.scene.add(ocean);
   }
 
   private buildPlatforms(): void {
-    const dirtMaterial = new THREE.MeshToonMaterial({ color: 0x8d6e63 });
-    const grassMaterial = new THREE.MeshToonMaterial({ color: 0x66bb6a });
+    const dirtMaterial = new THREE.MeshToonMaterial({ color: this.theme.dirt });
+    const topMaterial = new THREE.MeshToonMaterial({
+      color: this.theme.top,
+      emissive: this.config.worldIndex === 4 ? this.theme.accent : 0x000000,
+      emissiveIntensity: this.config.worldIndex === 4 ? 0.12 : 0,
+    });
 
-    for (const platform of this.platforms) {
+    for (const platform of this.layout.platforms) {
       const baseHeight = platform.height - 0.16;
       const base = new THREE.Mesh(
         new THREE.BoxGeometry(platform.width, baseHeight, platform.depth),
@@ -136,13 +93,13 @@ export class World {
       base.receiveShadow = true;
       this.scene.add(base);
 
-      const grass = new THREE.Mesh(
+      const top = new THREE.Mesh(
         new THREE.BoxGeometry(platform.width + 0.08, 0.16, platform.depth + 0.08),
-        grassMaterial
+        topMaterial
       );
-      grass.position.set(platform.x, platform.top - 0.08, platform.z);
-      grass.receiveShadow = true;
-      this.scene.add(grass);
+      top.position.set(platform.x, platform.top - 0.08, platform.z);
+      top.receiveShadow = true;
+      this.scene.add(top);
 
       this.colliders.push(new THREE.Box3(
         new THREE.Vector3(
@@ -156,117 +113,175 @@ export class World {
           platform.z + platform.depth / 2
         )
       ));
-      this.gobboSpawns.push(new THREE.Vector3(
-        platform.x + platform.gobboX,
-        platform.top,
-        platform.z + platform.gobboZ
-      ));
     }
   }
 
   private buildScenery(): void {
-    const trunkMaterial = new THREE.MeshToonMaterial({ color: 0x795548 });
-    const leafMaterial = new THREE.MeshToonMaterial({ color: 0x2e7d32 });
-    const rockMaterial = new THREE.MeshToonMaterial({ color: 0x9e9e9e });
-    const treePositions: [number, number][] = this.kind === 'main'
-      ? [[-12, -8], [15, -8], [14, 6], [-8, 12], [-15, 2], [4, 14], [-3, -14]]
-      : [[-8, -5], [8, 5], [-6, 7], [6, -7]];
-
-    for (const [x, z] of treePositions) {
-      const tree = new THREE.Group();
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.4, 3.5, 8), trunkMaterial);
-      trunk.position.y = 1.75;
-      trunk.castShadow = true;
-      tree.add(trunk);
-      for (let i = 0; i < 5; i++) {
-        const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.5, 2.2, 6), leafMaterial);
-        const angle = (i / 5) * Math.PI * 2;
-        leaf.position.set(Math.cos(angle) * 0.7, 3.6, Math.sin(angle) * 0.7);
-        leaf.rotation.z = Math.cos(angle) * 0.9;
-        leaf.rotation.x = Math.sin(angle) * -0.9;
-        leaf.castShadow = true;
-        tree.add(leaf);
-      }
-      tree.position.set(x, 0, z);
-      this.scene.add(tree);
+    const count = 6 + (this.config.levelIndex % 3);
+    for (let i = 0; i < count; i++) {
+      const angle = (i / count) * Math.PI * 2 + this.config.stageIndex * 0.37;
+      const radius = this.groundRadius - 2;
+      const x = Math.cos(angle) * radius;
+      const z = Math.sin(angle) * radius;
+      if (this.config.worldIndex === 0) this.addTree(x, z, false);
+      else if (this.config.worldIndex === 1) this.addTree(x, z, true);
+      else if (this.config.worldIndex === 2) this.addCactus(x, z);
+      else if (this.config.worldIndex === 3) this.addTower(x, z, i);
+      else this.addVolcano(x, z, false);
     }
 
-    const rockPositions: [number, number, number][] = this.kind === 'main'
-      ? [[6, 0.4, -4], [-6, 0.3, 5], [2, 0.5, 8], [-10, 0.35, -3]]
-      : [[4, 0.4, 3], [-4, 0.3, -2]];
-    for (const [x, y, z] of rockPositions) {
-      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.8, 0), rockMaterial);
-      rock.position.set(x, y, z);
-      rock.rotation.set(Math.random(), Math.random(), Math.random());
-      rock.castShadow = true;
-      rock.receiveShadow = true;
-      this.scene.add(rock);
-      this.colliders.push(new THREE.Box3().setFromObject(rock));
+    for (let i = 0; i < 4; i++) {
+      const angle = (i / 4) * Math.PI * 2 + 0.4;
+      const radius = this.groundRadius + 8;
+      const x = Math.cos(angle) * radius;
+      const z = Math.sin(angle) * radius;
+      if (this.config.worldIndex === 0) this.addMountain(x, z, i);
+      else if (this.config.worldIndex === 1) this.addIceSpike(x, z, i);
+      else if (this.config.worldIndex === 2) this.addDune(x, z, i);
+      else if (this.config.worldIndex === 3) this.addTower(x, z, i + 10);
+      else this.addVolcano(x, z, true);
     }
 
-    const cloudMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
+    const cloudMaterial = new THREE.MeshBasicMaterial({
+      color: this.config.worldIndex === 4 ? 0x212121 : 0xffffff,
+      transparent: true,
+      opacity: this.config.worldIndex === 4 ? 0.35 : 0.85,
+    });
     for (let i = 0; i < 6; i++) {
       const cloud = new THREE.Group();
       for (let j = 0; j < 4; j++) {
-        const puff = new THREE.Mesh(new THREE.SphereGeometry(1.5 + Math.random(), 12, 10), cloudMaterial);
-        puff.position.set(j * 1.8 - 2.7, Math.random() * 0.5, Math.random() * 1.2);
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(1.5 + ((i + j) % 3) * 0.4, 12, 10), cloudMaterial);
+        puff.position.set(j * 1.8 - 2.7, ((i + j) % 2) * 0.5, ((i + j) % 3) * 0.4);
         cloud.add(puff);
       }
       const angle = (i / 6) * Math.PI * 2;
-      cloud.position.set(Math.cos(angle) * 45, 18 + Math.random() * 8, Math.sin(angle) * 45);
+      cloud.position.set(Math.cos(angle) * 45, 18 + (i % 3) * 3, Math.sin(angle) * 45);
       this.scene.add(cloud);
     }
+
+    if (this.config.worldIndex === 1) this.addSnow();
   }
 
-  private buildCrystals(): void {
-    const add = (color: CrystalColor, x: number, y: number, z: number): void => {
-      this.crystalSpawns.push({ color, position: new THREE.Vector3(x, y, z) });
-    };
-    const ringCount = this.kind === 'main' ? 3 : 1;
-    for (let ring = 0; ring < ringCount; ring++) {
-      const radius = this.kind === 'main' ? 5 + ring * 4 : 6;
-      for (let i = 0; i < 24; i++) {
-        const angle = (i / 24) * Math.PI * 2 + ring * 0.2;
-        add('white', Math.cos(angle) * radius, 0.85, Math.sin(angle) * radius);
-      }
+  private addTree(x: number, z: number, ice: boolean): void {
+    const tree = new THREE.Group();
+    const trunk = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.22, 0.38, 3.2, 8),
+      new THREE.MeshToonMaterial({ color: ice ? 0x90a4ae : 0x795548 })
+    );
+    trunk.position.y = 1.6;
+    tree.add(trunk);
+    const leafMaterial = new THREE.MeshToonMaterial({ color: ice ? 0xe8f5e9 : 0x2e7d32 });
+    for (let i = 0; i < 3; i++) {
+      const crown = new THREE.Mesh(new THREE.ConeGeometry(1.2 - i * 0.25, 1.8, 8), leafMaterial);
+      crown.position.y = 2.6 + i * 0.85;
+      crown.castShadow = true;
+      tree.add(crown);
     }
+    tree.position.set(x, 0, z);
+    this.scene.add(tree);
+  }
 
-    for (const platform of this.platforms) {
-      for (let i = 0; i < 5; i++) {
-        const angle = (i / 5) * Math.PI * 2;
-        add(
-          'white',
-          platform.x + Math.cos(angle) * 1.05,
-          platform.top + 0.8,
-          platform.z + Math.sin(angle) * 1.05
-        );
-      }
-    }
+  private addMountain(x: number, z: number, index: number): void {
+    const mountain = new THREE.Mesh(
+      new THREE.ConeGeometry(5 + (index % 2), 10 + (index % 3) * 2, 7),
+      new THREE.MeshToonMaterial({ color: 0x795548 })
+    );
+    mountain.position.set(x, 3, z);
+    this.scene.add(mountain);
+    const cap = new THREE.Mesh(
+      new THREE.ConeGeometry(2.1, 3.2, 7),
+      new THREE.MeshToonMaterial({ color: 0xffffff })
+    );
+    cap.position.set(x, 8.2 + (index % 3) * 2, z);
+    this.scene.add(cap);
+  }
 
-    const linkCount = this.kind === 'main' ? 3 : 2;
-    for (let i = 1; i < this.platforms.length; i++) {
-      const source = this.platforms[i - 1];
-      const target = this.platforms[i];
-      for (let j = 1; j <= linkCount; j++) {
-        const t = j / (linkCount + 1);
-        add(
-          'white',
-          THREE.MathUtils.lerp(source.x, target.x, t),
-          THREE.MathUtils.lerp(source.top, target.top, t) + 1.1 + Math.sin(t * Math.PI) * 0.5,
-          THREE.MathUtils.lerp(source.z, target.z, t)
-        );
-      }
-    }
+  private addIceSpike(x: number, z: number, index: number): void {
+    const spike = new THREE.Mesh(
+      new THREE.ConeGeometry(1.4 + (index % 2) * 0.5, 6 + (index % 3), 5),
+      new THREE.MeshToonMaterial({ color: 0xb3e5fc, emissive: 0x4fc3f7, emissiveIntensity: 0.2 })
+    );
+    spike.position.set(x, 2.5, z);
+    spike.rotation.z = (index % 2 === 0 ? 1 : -1) * 0.15;
+    this.scene.add(spike);
+  }
 
-    if (this.kind === 'main') {
-      const colored: [CrystalColor, number, number, number][] = [
-        ['red', -10, 0.9, 0],
-        ['pink', 12, 0.9, 4],
-        ['yellow', -0.8, 2.2, -21.4],
-        ['green', 9.7, 3.4, -23.5],
-        ['blue', 7, 5.2, -8],
-      ];
-      for (const [color, x, y, z] of colored) add(color, x, y, z);
+  private addSnow(): void {
+    const positions = new Float32Array(300 * 3);
+    for (let i = 0; i < 300; i++) {
+      const angle = i * 2.39996;
+      const radius = 4 + (i % 40);
+      positions[i * 3] = Math.cos(angle) * radius;
+      positions[i * 3 + 1] = (i % 20) * 1.2;
+      positions[i * 3 + 2] = Math.sin(angle) * radius;
     }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const snow = new THREE.Points(geometry, new THREE.PointsMaterial({
+      color: 0xffffff,
+      size: 0.12,
+      transparent: true,
+      opacity: 0.8,
+    }));
+    this.scene.add(snow);
+  }
+
+  private addCactus(x: number, z: number): void {
+    const cactus = new THREE.Group();
+    const material = new THREE.MeshToonMaterial({ color: 0x558b2f });
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 3.2, 8), material);
+    trunk.position.y = 1.6;
+    cactus.add(trunk);
+    for (const side of [-1, 1]) {
+      const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 1.0, 6, 8), material);
+      arm.position.set(side * 0.55, 1.8 + side * 0.25, 0);
+      arm.rotation.z = side * 0.75;
+      cactus.add(arm);
+    }
+    cactus.position.set(x, 0, z);
+    this.scene.add(cactus);
+  }
+
+  private addDune(x: number, z: number, index: number): void {
+    const dune = new THREE.Mesh(
+      new THREE.SphereGeometry(4 + (index % 2), 16, 10),
+      new THREE.MeshToonMaterial({ color: 0xe0c47a })
+    );
+    dune.scale.set(1.5, 0.35, 1);
+    dune.position.set(x, -0.5, z);
+    this.scene.add(dune);
+  }
+
+  private addTower(x: number, z: number, index: number): void {
+    const tower = new THREE.Group();
+    const stone = new THREE.MeshToonMaterial({ color: index % 2 === 0 ? 0x757575 : 0x616161 });
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.7, 6, 8), stone);
+    body.position.y = 3;
+    body.castShadow = true;
+    tower.add(body);
+    const roof = new THREE.Mesh(
+      new THREE.ConeGeometry(1.8, 2.4, 8),
+      new THREE.MeshToonMaterial({ color: 0xb71c1c })
+    );
+    roof.position.y = 7.2;
+    tower.add(roof);
+    tower.position.set(x, 0, z);
+    this.scene.add(tower);
+  }
+
+  private addVolcano(x: number, z: number, large: boolean): void {
+    const scale = large ? 2.2 : 1;
+    const volcano = new THREE.Mesh(
+      new THREE.ConeGeometry(2.2 * scale, 4.5 * scale, 7),
+      new THREE.MeshToonMaterial({ color: 0x212121 })
+    );
+    volcano.position.set(x, 1.8 * scale, z);
+    this.scene.add(volcano);
+    const crater = new THREE.Mesh(
+      new THREE.ConeGeometry(0.8 * scale, 1.2 * scale, 7),
+      new THREE.MeshBasicMaterial({ color: 0xffb300 })
+    );
+    crater.position.set(x, 4.1 * scale, z);
+    this.scene.add(crater);
   }
 }

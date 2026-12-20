@@ -12,6 +12,14 @@ npm run dev
 
 Dann im Browser die angezeigte URL öffnen (standardmäßig http://localhost:5173).
 
+## Welten und Level
+
+- **5 Welten:** Wiese/Berge, Eis/Schnee, Wüste, Burg und Lava
+- **20 Level pro Welt**, jeweils mit **5 Stufen und einem optionalen Bonuslevel**
+- **6 Gobbos pro Level:** ein versteckter Gobbo in jeder der fünf Stufen und der sechste im Bonuslevel
+- Ein Farbkristall pro Stufe: **Rot, Pink, Gelb, Grün und Blau**. Alle fünf zusammen mit den fünf Stufen-Gobbos öffnen das Bonusportal.
+- Die Levelvarianten werden deterministisch prozedural erzeugt und unterscheiden sich in Parcours, Höhe, Plattformen, Gegnern, Kristallen und Weltgestaltung.
+
 ## Steuerung
 
 | Eingabe | Aktion |
@@ -20,27 +28,29 @@ Dann im Browser die angezeigte URL öffnen (standardmäßig http://localhost:517
 | Leertaste | Springen |
 | Leertaste erneut in der Luft | Stampfer |
 | STRG | Schwanzangriff |
+| M | Sound an/aus |
+| Esc oder P | Pause-Menü |
 | Maus (Klick aufs Fenster) | Kamera drehen |
 
-## Spielziel und Regeln
+## Spielregeln
 
-- Croc ist der Spielercharakter; die braunen Gobbos werden gerettet.
-- Weiße Kristalle sind Crocs Schutz. Bei Gegnerberührung werden alle gehaltenen Kristalle verstreut und blinken fünf Sekunden lang, bevor sie verfallen.
-- Ein Treffer ohne gehaltene Kristalle kostet ein Leben und startet das aktive Level neu. Croc beginnt mit zwei Leben; bei null Leben folgt Game over.
-- Alle 100 weißen Kristalle pro Levelversuch gibt es ein Extraleben. HUD und Zähler werden beim Sammeln, Verlieren und Neustarten aktualisiert.
-- Die fünf Farbkristalle **Rot, Pink, Gelb, Grün und Blau** öffnen gemeinsam das Portal zum spielbaren Bonuslevel.
-- Schwanzangriff und Stampfer können rote Gegner besiegen.
+- Der Gobbo einer Stufe schaltet deren Ausgang frei. Erst danach geht es zur nächsten Stufe.
+- Weiße Kristalle schützen vor Lebenverlust. Bei Gegnerberührung werden alle gehaltenen Kristalle – auch die aus früheren Stufen – verstreut und blinken fünf Sekunden, bevor sie verfallen.
+- Ein Treffer ohne Kristalle oder ein Sturz aus der Welt kostet ein Leben und startet die aktuelle Stufe am letzten Checkpoint neu.
+- Croc beginnt mit zwei Leben. Alle 100 weißen Kristalle gibt es ein Extraleben.
+- Schwanzangriff und Stampfer besiegen Gegner und lösen Partikeleffekte aus.
+- Der Fortschritt wird automatisch in `localStorage` gespeichert. „Weiter“ setzt am Checkpoint der aktuellen Stufe an.
 
-## Entwicklungsphasen
+## Entwicklung
 
-- [x] **Phase 1 – Grundlagen:** Szene, Beleuchtung, Croc, Bewegung, Springen, Follow-Kamera, Insel-Welt
-- [x] **Phase 2 – Gameplay:** Plattform-Parcours, Kollisionen, sammelbare Gobbos, Gegner, Schwanzpeitsche
-- [ ] **Phase 3 – Croc-Features:** HUD, Kristalle, Leben und Bonusportal umgesetzt; Sound und Checkpoints folgen
-- [ ] **Phase 4 – Polish:** Hauptmenü, Level-Auswahl, Speicherstand, Partikeleffekte
+- [x] **Phase 1:** Szene, Croc, Bewegung, Springen, Kamera
+- [x] **Phase 2:** Plattformen, Kollisionen, Gobbos, Gegner, Angriffe
+- [x] **Phase 3:** HUD, Kristalle, Leben, Sound, Checkpoints und Portale
+- [x] **Phase 4:** Hauptmenü, Welt-/Levelauswahl, Speicherstand, Partikel und fünf Welten
 
 ## Build
 
 ```bash
-npm run build    # Produktiv-Build nach dist/
-npm run preview  # Build lokal testen
+npm run build    # TypeScript-Prüfung und Produktiv-Build nach dist/
+npm run preview  # Produktiv-Build lokal testen
 ```

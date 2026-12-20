@@ -1,9 +1,11 @@
 import * as THREE from 'three';
-import { Crystal, CrystalColor } from './crystal';
+import { CRYSTAL_COLORS, Crystal, type CrystalColor } from './crystal';
+import type { ColoredCrystal, LevelConfig } from './config';
 import { Enemy } from './enemy';
 import { Gobbo } from './gobbo';
+import { Particles } from './particles';
 import { Portal } from './portal';
-import { LevelKind, World } from './world';
+import { World } from './world';
 
 export class Level {
   readonly world: World;
@@ -11,13 +13,14 @@ export class Level {
   readonly crystals: Crystal[];
   readonly enemies: Enemy[];
   readonly portal: Portal;
+  readonly bonusPortal: Portal | null;
+  readonly particles: Particles;
   crystalCount = 0;
-  nextExtraLifeAt = 100;
-  collectedGobbos = 0;
-  readonly coloredCollected = new Set<CrystalColor>();
+  stageCompleted: boolean;
+  readonly coloredCollected = new Set<ColoredCrystal>();
 
-  constructor(readonly kind: LevelKind) {
-    this.world = new World(kind);
+  constructor(readonly config: LevelConfig) {
+    this.world = new World(config);
     this.gobbos = this.world.gobboSpawns.map((spawn, index) => {
       const gobbo = new Gobbo(index);
       gobbo.setPosition(spawn.x, spawn.y, spawn.z);
@@ -42,14 +45,18 @@ export class Level {
     });
     this.portal = new Portal(this.world.portalSpawn);
     this.world.scene.add(this.portal.group);
+    this.bonusPortal = this.world.bonusPortalSpawn
+      ? new Portal(this.world.bonusPortalSpawn)
+      : null;
+    if (this.bonusPortal) this.world.scene.add(this.bonusPortal.group);
+    this.particles = new Particles();
+    this.world.scene.add(this.particles.points);
+    this.stageCompleted = config.gobboCollected;
+    this.refreshPortal();
   }
 
   get playerSpawn(): THREE.Vector3 {
     return this.world.playerSpawn;
-  }
-
-  get hasCrystals(): boolean {
-    return this.crystals.some((crystal) => crystal.state === 'held');
   }
 
   reset(): void {
@@ -57,10 +64,12 @@ export class Level {
     for (const crystal of this.crystals) crystal.reset();
     for (const enemy of this.enemies) enemy.reset();
     this.portal.reset();
+    this.bonusPortal?.reset();
+    this.particles.reset();
     this.crystalCount = 0;
-    this.nextExtraLifeAt = 100;
-    this.collectedGobbos = 0;
     this.coloredCollected.clear();
+    this.stageCompleted = this.config.gobboCollected;
+    this.refreshPortal();
   }
 
   update(dt: number, elapsed: number, playerPosition: THREE.Vector3): void {
@@ -68,20 +77,25 @@ export class Level {
     for (const crystal of this.crystals) crystal.update(dt, elapsed);
     for (const enemy of this.enemies) enemy.update(dt, elapsed, playerPosition);
     this.portal.update(dt, elapsed);
+    this.bonusPortal?.update(dt, elapsed);
+    this.particles.update(dt);
     this.refreshPortal();
   }
 
   refreshPortal(): void {
-    const unlocked = this.kind === 'main'
-      ? this.coloredCollected.size === 5
-      : this.gobbos.length > 0 && this.collectedGobbos === this.gobbos.length;
-    this.portal.setUnlocked(unlocked);
+    this.portal.setUnlocked(this.stageCompleted);
+  }
+
+  refreshBonusPortal(unlocked: boolean): void {
+    this.bonusPortal?.setUnlocked(unlocked);
   }
 
   collectGobbo(gobbo: Gobbo): boolean {
     if (gobbo.collected) return false;
     gobbo.collect();
-    this.collectedGobbos += 1;
+    this.stageCompleted = true;
+    this.particles.burst(gobbo.position, 0xffd54a, 24, 4);
+    this.refreshPortal();
     return true;
   }
 
@@ -93,14 +107,52 @@ export class Level {
     } else {
       this.coloredCollected.add(crystal.color);
     }
+    this.particles.burst(
+      crystal.position,
+      CRYSTAL_COLORS[crystal.color],
+      crystal.color === 'white' ? 6 : 18,
+      crystal.color === 'white' ? 2 : 4
+    );
     return crystal.color;
   }
 
-  dropCrystals(origin: THREE.Vector3): number {
+  dropCrystals(
+    origin: THREE.Vector3,
+    previousWhiteCount = 0,
+    previousColors: ColoredCrystal[] = []
+  ): number {
+    for (let i = 0; i < Math.max(0, previousWhiteCount); i++) {
+      this.addTemporaryCrystal('white', origin);
+    }
+    for (const color of previousColors) {
+      if (!this.coloredCollected.has(color)) this.addTemporaryCrystal(color, origin);
+    }
     const held = this.crystals.filter((crystal) => crystal.state === 'held');
     held.forEach((crystal, index) => crystal.drop(origin, index, held.length));
     this.crystalCount = 0;
     this.coloredCollected.clear();
     return held.length;
+  }
+
+  burst(position: THREE.Vector3, color: number, count = 16, speed = 3): void {
+    this.particles.burst(position, color, count, speed);
+  }
+
+  dispose(): void {
+    this.world.scene.traverse((object) => {
+      if (!(object instanceof THREE.Mesh) && !(object instanceof THREE.Points)) return;
+      object.geometry.dispose();
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      for (const material of materials) material.dispose();
+    });
+  }
+
+  private addTemporaryCrystal(color: CrystalColor, origin: THREE.Vector3): void {
+    const crystal = new Crystal({ color, position: origin.clone() }, this.crystals.length, true);
+    crystal.collect();
+    this.world.scene.add(crystal.group);
+    this.crystals.push(crystal);
+    if (color === 'white') this.crystalCount += 1;
+    else this.coloredCollected.add(color);
   }
 }
