@@ -122,12 +122,12 @@ async function main(): Promise<void> {
     showMessage('Neues Spiel — viel Glück!', 2);
   }
 
-  function loseLife(): void {
+  function loseLife(reason = 'Level neu gestartet'): void {
     if (lives > 0) {
       lives -= 1;
       activeLevel.reset();
       resetPlayerAtSpawn();
-      showMessage(`Level neu gestartet — Leben: ${lives}`, 2);
+      showMessage(`${reason} — Leben: ${lives}`, 2);
       return;
     }
     gameOver = true;
@@ -285,8 +285,7 @@ async function main(): Promise<void> {
     }
 
     if (player.position.y < -8) {
-      resetPlayerAtSpawn();
-      showMessage('Zurück zum Start!');
+      loseLife('Sturz ins Leere');
     }
 
     const tailLeft = input.consumePressed('ControlLeft');

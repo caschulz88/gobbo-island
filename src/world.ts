@@ -126,11 +126,12 @@ export class World {
     const grassMaterial = new THREE.MeshToonMaterial({ color: 0x66bb6a });
 
     for (const platform of this.platforms) {
+      const baseHeight = platform.height - 0.16;
       const base = new THREE.Mesh(
-        new THREE.BoxGeometry(platform.width, platform.height, platform.depth),
+        new THREE.BoxGeometry(platform.width, baseHeight, platform.depth),
         dirtMaterial
       );
-      base.position.set(platform.x, platform.top - platform.height / 2, platform.z);
+      base.position.set(platform.x, platform.top - 0.16 - baseHeight / 2, platform.z);
       base.castShadow = true;
       base.receiveShadow = true;
       this.scene.add(base);
